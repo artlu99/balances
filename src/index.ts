@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { fetcher } from "itty-fetcher";
 import { getStakedDiemBalance, getUsdcBalance } from "./rpc";
 import type { VeniceAiRateLimitsResponse } from "./types";
@@ -18,19 +19,25 @@ const api = (apiKey: string) =>
   });
 
 function fail(c: Context, err: unknown, step: string) {
-  const e = err && typeof err === "object" ? (err as Record<string, unknown>) : null;
-  const status =
-    e && typeof e.status === "number" && e.status >= 400 ? e.status : 500;
+  const e =
+    err && typeof err === "object" ? (err as Record<string, unknown>) : null;
+  const status: ContentfulStatusCode =
+    e && typeof e.status === "number" && e.status >= 400
+      ? (e.status as ContentfulStatusCode)
+      : 500;
   return c.json({ error: errorMessage(err), step }, status);
 }
 
 const app = new Hono<{ Bindings: Env }>();
 
 function errorMessage(err: unknown) {
-  const e = err && typeof err === "object" ? (err as Record<string, unknown>) : null;
+  const e =
+    err && typeof err === "object" ? (err as Record<string, unknown>) : null;
   return String(
-    e?.error ?? e?.shortMessage ?? e?.message ??
-      (err instanceof Error ? err.message : err ?? "Request failed"),
+    e?.error ??
+      e?.shortMessage ??
+      e?.message ??
+      (err instanceof Error ? err.message : (err ?? "Request failed")),
   );
 }
 
@@ -41,9 +48,7 @@ async function fetchVeniceAccount(
   const apiKey = env[pair.veniceKey];
   const wallet = env[pair.walletKey];
   const keyHint = (apiKey ?? "").slice(-4);
-  const walletHint = wallet
-    ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}`
-    : "";
+  const walletHint = wallet ? `${wallet.slice(0, 6)}…${wallet.slice(-4)}` : "";
 
   let res: VeniceAiRateLimitsResponse;
   try {
@@ -51,7 +56,13 @@ async function fetchVeniceAccount(
       "/v1/api_keys/rate_limits",
     );
   } catch (err) {
-    return { ok: false as const, keyHint, walletHint, error: errorMessage(err), step: "venice-ai-api" };
+    return {
+      ok: false as const,
+      keyHint,
+      walletHint,
+      error: errorMessage(err),
+      step: "venice-ai-api",
+    };
   }
 
   try {
@@ -67,7 +78,13 @@ async function fetchVeniceAccount(
       nextEpochBegins: res.data.nextEpochBegins,
     };
   } catch (err) {
-    return { ok: false as const, keyHint, walletHint, error: errorMessage(err), step: "staked-diem-rpc" };
+    return {
+      ok: false as const,
+      keyHint,
+      walletHint,
+      error: errorMessage(err),
+      step: "staked-diem-rpc",
+    };
   }
 }
 
