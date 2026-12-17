@@ -9,6 +9,7 @@
   "dependencies": {
     "hono": "^5.0.3",
     "itty-fetcher": "^1.0.10",
+    "venice-x402-client": "^0.2.0",
     "viem": "^2.58.13"
   },
   "devDependencies": {

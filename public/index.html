@@ -292,6 +292,17 @@
 
   <body>
     <div class="cards">
+      <main>
+        <h1>
+          Venice AI x402
+          <span
+            id="x402-hint"
+            style="color: var(--muted); font-size: 0.75rem"
+          ></span>
+        </h1>
+        <p id="x402-state" class="state">Loading…</p>
+        <dl id="x402-panel" hidden></dl>
+      </main>
       <main class="venice-card">
         <h1>
           Venice AI
@@ -427,7 +438,15 @@
       const veniceCards = [...document.querySelectorAll(".venice-card")];
       const topupState = document.getElementById("topup-state");
       const topupPanel = document.getElementById("topup-panel");
+      const x402State = document.getElementById("x402-state");
+      const x402Panel = document.getElementById("x402-panel");
       const refreshBtn = document.getElementById("refresh-btn");
+
+      const fmtUsd = (n) =>
+        `$${Number(n).toLocaleString(undefined, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`;
 
       function fmtDate(iso) {
         if (iso == null || iso === "") return "—";
@@ -563,12 +582,17 @@
         topupPanel.hidden = false;
         document.getElementById("topup-hint").textContent =
           `${data.topupAddress.slice(0, 6)}…${data.topupAddress.slice(-4)}`;
-        const balance = Number(data.balance);
-        topupPanel.append(
-          row(
-            "USDC (Base)",
-            `$${balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          ),
+        topupPanel.append(row("USDC (Base)", fmtUsd(data.balance)));
+      }
+
+      function renderX402(data) {
+        x402State.hidden = true;
+        x402Panel.hidden = false;
+        document.getElementById("x402-hint").textContent =
+          `${data.address.slice(0, 6)}…${data.address.slice(-4)}`;
+        x402Panel.append(
+          row("Venice balance", fmtUsd(data.balance)),
+          row("USDC (Base)", fmtUsd(data.usdc)),
         );
       }
 
@@ -583,6 +607,7 @@
           card.querySelector(".venice-hint").textContent = "";
         });
         resetPanel(topupState, topupPanel);
+        resetPanel(x402State, x402Panel);
 
         Promise.all([
           fetchJson("/venice-ai")
@@ -595,6 +620,9 @@
           fetchJson("/topup")
             .then(renderTopup)
             .catch((err) => showError(topupState, err)),
+          fetchJson("/venice-x402")
+            .then(renderX402)
+            .catch((err) => showError(x402State, err)),
         ]).finally(() => {
           refreshBtn.disabled = false;
           refreshBtn.classList.remove("loading");

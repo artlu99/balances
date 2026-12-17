@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { fetcher } from "itty-fetcher";
+import { VeniceClient } from "venice-x402-client";
 import { getStakedDiemBalance, getUsdcBalance } from "./rpc";
 import type { VeniceAiRateLimitsResponse } from "./types";
 
@@ -93,6 +94,26 @@ app.get("/venice-ai", async (c) => {
     ACCOUNT_PAIRS.map((pair) => fetchVeniceAccount(c.env, pair)),
   );
   return c.json({ accounts });
+});
+
+app.get("/venice-x402", async (c) => {
+  const address = c.env.VENICE_X402_ADDRESS;
+  let step = "venice-x402-api";
+  try {
+    const client = new VeniceClient(c.env.VENICE_X402_PRIVATE_KEY ?? "", {
+      timeoutMs: 0,
+    });
+    const { balanceUsd } = await client.getBalance();
+    step = "usdc-rpc";
+    const usdc = await getUsdcBalance(c.env, address);
+    return c.json({
+      balance: balanceUsd,
+      usdc: Math.round(usdc * 1000) / 1000,
+      address,
+    });
+  } catch (err) {
+    return fail(c, err, step);
+  }
 });
 
 app.get("/topup", async (c) => {
