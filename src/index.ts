@@ -97,12 +97,13 @@ app.get("/venice-ai", async (c) => {
 });
 
 app.get("/venice-x402", async (c) => {
-  const address = c.env.VENICE_X402_ADDRESS;
   let step = "venice-x402-api";
   try {
     const client = new VeniceClient(c.env.VENICE_X402_PRIVATE_KEY ?? "", {
-      timeoutMs: 0,
+      timeoutMs: 10_000,
     });
+    // Derived from the key so all three values describe the same wallet.
+    const address = client.address;
     const { balanceUsd } = await client.getBalance();
     step = "usdc-rpc";
     const usdc = await getUsdcBalance(c.env, address);

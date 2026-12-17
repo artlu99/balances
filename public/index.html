@@ -292,7 +292,10 @@
 
   <body>
     <div class="cards">
-      <main>
+      <main
+        class="topup-card"
+        x-data="topup('/venice-x402', '5', 'address')"
+      >
         <h1>
           Venice AI x402
           <span
@@ -300,7 +303,10 @@
             style="color: var(--muted); font-size: 0.75rem"
           ></span>
         </h1>
-        <p id="x402-state" class="state">Loading…</p>
+        <p x-show="error" x-text="error" class="state error"></p>
+        <p id="x402-state" class="state" :hidden="address || error">
+          Loading…
+        </p>
         <dl id="x402-panel" hidden></dl>
       </main>
       <main class="venice-card">
@@ -314,9 +320,7 @@
         <p class="venice-state state">Loading…</p>
         <dl class="venice-panel" hidden></dl>
       </main>
-      <main
-        x-data="{ address: '', loading: false, sending: false, sent: false, txHash: '', error: '', topupAddress: '', async connect() { if (!window.ethereum) { this.error = 'No wallet detected'; return; } this.loading = true; this.error = ''; try { const [addr] = await window.ethereum.request({ method: 'eth_requestAccounts' }); const chainId = parseInt(await window.ethereum.request({ method: 'eth_chainId' }), 16); if (chainId !== 8453) await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x8453' }] }); const res = await fetch('/topup').then(r => r.json()); this.topupAddress = res.topupAddress; this.address = addr; } catch (err) { this.error = err?.shortMessage || err?.message || 'Connection failed'; } finally { this.loading = false; } }, async send() { this.sending = true; this.error = ''; try { const { parseUnits, encodeFunctionData, parseAbi } = await import('https://esm.sh/viem@2'); const data = encodeFunctionData({ abi: parseAbi(['function transfer(address to, uint256 amount)']), functionName: 'transfer', args: [this.topupAddress, parseUnits('1', 6)] }); const hash = await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from: this.address, to: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', data }] }); this.txHash = hash; this.sent = true; } catch (err) { this.error = err?.shortMessage || err?.message || 'Transaction failed'; } finally { this.sending = false; } } }"
-      >
+      <main class="topup-card" x-data="topup('/topup', '1', 'topupAddress')">
         <h1>
           Facilitator
           <span
@@ -329,74 +333,6 @@
           Loading…
         </p>
         <dl id="topup-panel" hidden></dl>
-        <div
-          style="
-            margin-top: 0.75rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            justify-content: space-between;
-          "
-        >
-          <template x-if="!address">
-            <button
-              class="btn"
-              type="button"
-              @click="connect"
-              :disabled="loading"
-              x-text="loading ? 'Connecting…' : 'Connect Wallet'"
-            ></button>
-          </template>
-          <template x-if="address && !sent">
-            <div
-              style="
-                display: flex;
-                align-items: center;
-                gap: 0.5rem;
-                justify-content: space-between;
-                width: 100%;
-              "
-            >
-              <button
-                class="btn"
-                type="button"
-                @click="send"
-                :disabled="sending"
-                x-text="sending ? 'Sending…' : 'Top Up $1 USDC'"
-              ></button>
-              <span
-                class="wallet-info"
-                x-text="address.slice(0, 6) + '…' + address.slice(-4)"
-              ></span>
-            </div>
-          </template>
-          <template x-if="address && sent">
-            <div
-              style="
-                display: flex;
-                align-items: center;
-                gap: 0.5rem;
-                justify-content: space-between;
-                width: 100%;
-              "
-            >
-              <div style="display: flex; align-items: center; gap: 0.5rem">
-                <span class="badge ok">Sent</span>
-                <a
-                  :href="'https://basescan.org/tx/' + txHash"
-                  target="_blank"
-                  rel="noopener"
-                  class="wallet-info"
-                  >View tx</a
-                >
-              </div>
-              <span
-                class="wallet-info"
-                x-text="address.slice(0, 6) + '…' + address.slice(-4)"
-              ></span>
-            </div>
-          </template>
-        </div>
       </main>
       <button id="refresh-btn" class="btn refresh-btn" type="button">
         <svg
@@ -426,6 +362,164 @@
         <dl class="venice-panel" hidden></dl>
       </main>
     </div>
+    <template id="topup-widget">
+      <div
+        style="
+          margin-top: 0.75rem;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          justify-content: space-between;
+        "
+      >
+        <template x-if="!address">
+          <button
+            class="btn"
+            type="button"
+            @click="connect"
+            :disabled="loading"
+            x-text="loading ? 'Connecting…' : 'Connect Wallet'"
+          ></button>
+        </template>
+        <template x-if="address && !sent">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.5rem;
+              justify-content: space-between;
+              width: 100%;
+            "
+          >
+            <button
+              class="btn"
+              type="button"
+              @click="send"
+              :disabled="sending"
+              x-text="sending ? 'Sending…' : 'Top Up $' + amount + ' USDC'"
+            ></button>
+            <span
+              class="wallet-info"
+              x-text="address.slice(0, 6) + '…' + address.slice(-4)"
+            ></span>
+          </div>
+        </template>
+        <template x-if="address && sent">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 0.5rem;
+              justify-content: space-between;
+              width: 100%;
+            "
+          >
+            <div style="display: flex; align-items: center; gap: 0.5rem">
+              <span class="badge ok">Sent</span>
+              <a
+                :href="'https://basescan.org/tx/' + txHash"
+                target="_blank"
+                rel="noopener"
+                class="wallet-info"
+                >View tx</a
+              >
+            </div>
+            <span
+              class="wallet-info"
+              x-text="address.slice(0, 6) + '…' + address.slice(-4)"
+            ></span>
+          </div>
+        </template>
+      </div>
+    </template>
+    <script>
+      // Classic on purpose: it runs during parsing, before deferred Alpine starts.
+      for (const card of document.querySelectorAll(".topup-card")) {
+        card.append(
+          document.getElementById("topup-widget").content.cloneNode(true),
+        );
+      }
+      document.addEventListener("alpine:init", () =>
+        Alpine.data("topup", topup),
+      );
+
+      function topup(url, amount, field) {
+        return {
+          amount, // on the data so the button label can read it
+          address: "",
+          loading: false,
+          sending: false,
+          sent: false,
+          txHash: "",
+          error: "",
+          topupAddress: "",
+          async connect() {
+            if (!window.ethereum) {
+              this.error = "No wallet detected";
+              return;
+            }
+            this.loading = true;
+            this.error = "";
+            try {
+              const [addr] = await window.ethereum.request({
+                method: "eth_requestAccounts",
+              });
+              const chainId = parseInt(
+                await window.ethereum.request({ method: "eth_chainId" }),
+                16,
+              );
+              if (chainId !== 8453)
+                await window.ethereum.request({
+                  method: "wallet_switchEthereumChain",
+                  params: [{ chainId: "0x2105" }], // Base = 8453, in hex
+                });
+              const res = await fetch(url).then((r) => r.json());
+              if (!res[field])
+                throw new Error(
+                  `${res.error ?? "Request failed"}${res.step ? ` (${res.step})` : ""}`,
+                );
+              this.topupAddress = res[field];
+              this.address = addr;
+            } catch (err) {
+              this.error =
+                err?.shortMessage || err?.message || "Connection failed";
+            } finally {
+              this.loading = false;
+            }
+          },
+          async send() {
+            this.sending = true;
+            this.error = "";
+            try {
+              const { parseUnits, encodeFunctionData, parseAbi } =
+                await import("https://esm.sh/viem@2");
+              const data = encodeFunctionData({
+                abi: parseAbi(["function transfer(address to, uint256 amount)"]),
+                functionName: "transfer",
+                args: [this.topupAddress, parseUnits(this.amount, 6)],
+              });
+              const hash = await window.ethereum.request({
+                method: "eth_sendTransaction",
+                params: [
+                  {
+                    from: this.address,
+                    to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+                    data,
+                  },
+                ],
+              });
+              this.txHash = hash;
+              this.sent = true;
+            } catch (err) {
+              this.error =
+                err?.shortMessage || err?.message || "Transaction failed";
+            } finally {
+              this.sending = false;
+            }
+          },
+        };
+      }
+    </script>
     <script
       defer
       src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
