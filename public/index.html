@@ -294,7 +294,7 @@
     <div class="cards">
       <main
         class="topup-card"
-        x-data="topup('/venice-x402', '5', 'address')"
+        x-data="topup('/venice-x402', '5', 'address', 'Send {amount} USDC to Wallet')"
       >
         <h1>
           Venice AI x402
@@ -304,7 +304,7 @@
           ></span>
         </h1>
         <p x-show="error" x-text="error" class="state error"></p>
-        <p id="x402-state" class="state" :hidden="address || error">
+        <p id="x402-state" class="state" :hidden="!!(address || error)">
           Loading…
         </p>
         <dl id="x402-panel" hidden></dl>
@@ -320,7 +320,10 @@
         <p class="venice-state state">Loading…</p>
         <dl class="venice-panel" hidden></dl>
       </main>
-      <main class="topup-card" x-data="topup('/topup', '1', 'topupAddress')">
+      <main
+        class="topup-card"
+        x-data="topup('/topup', '1', 'topupAddress', 'Top Up ${amount} USDC')"
+      >
         <h1>
           Facilitator
           <span
@@ -329,7 +332,7 @@
           ></span>
         </h1>
         <p x-show="error" x-text="error" class="state error"></p>
-        <p id="topup-state" class="state" :hidden="address || error">
+        <p id="topup-state" class="state" :hidden="!!(address || error)">
           Loading…
         </p>
         <dl id="topup-panel" hidden></dl>
@@ -396,7 +399,7 @@
               type="button"
               @click="send"
               :disabled="sending"
-              x-text="sending ? 'Sending…' : 'Top Up $' + amount + ' USDC'"
+              x-text="sending ? 'Sending…' : label"
             ></button>
             <span
               class="wallet-info"
@@ -443,9 +446,10 @@
         Alpine.data("topup", topup),
       );
 
-      function topup(url, amount, field) {
+      function topup(url, amount, field, label) {
         return {
-          amount, // on the data so the button label can read it
+          amount,
+          label: label.replace("{amount}", amount),
           address: "",
           loading: false,
           sending: false,
@@ -693,6 +697,10 @@
       function refresh() {
         refreshBtn.disabled = true;
         refreshBtn.classList.add("loading");
+        // A card keeps the error of a failed Connect until the next refresh.
+        if (window.Alpine)
+          for (const card of document.querySelectorAll(".topup-card"))
+            Alpine.$data(card).error = "";
         veniceCards.forEach((card) => {
           resetPanel(
             card.querySelector(".venice-state"),
