@@ -11,3 +11,10 @@ export interface VeniceAiRateLimitsResponse {
     }[];
   };
 }
+
+/** `detail` is what imgnAI's errors carry instead of `error`. */
+export interface ImgnX402BalanceResponse {
+  balance_amount: string;
+  decimals: number;
+  detail?: string;
+}

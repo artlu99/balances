@@ -155,6 +155,11 @@
         color: var(--danger);
       }
 
+      /* Only the x402 card shows its panel beside a status line (IMGN row under a Venice error). */
+      .state:not([hidden]) + dl {
+        margin-top: 0.75rem;
+      }
+
       .btn {
         display: inline-block;
         padding: 0.4rem 0.9rem;
@@ -297,7 +302,7 @@
         x-data="topup('/venice-x402', '5', 'address', 'Send {amount} USDC to Wallet')"
       >
         <h1>
-          Venice AI x402
+          x402 AI
           <span
             id="x402-hint"
             style="color: var(--muted); font-size: 0.75rem"
@@ -694,6 +699,19 @@
         );
       }
 
+      // Prepended, so it sits above the Venice rows whichever fetch resolves first.
+      function renderImgn(data, err) {
+        const dd = row("IMGN balance", "").lastElementChild;
+        if (err) {
+          dd.className = "state"; // picks up the .state.error colour
+          showError(dd, err);
+        } else {
+          dd.textContent = fmtUsd(data.balance);
+        }
+        x402Panel.hidden = false;
+        x402Panel.prepend(dd.parentElement);
+      }
+
       function refresh() {
         refreshBtn.disabled = true;
         refreshBtn.classList.add("loading");
@@ -725,6 +743,9 @@
           fetchJson("/venice-x402")
             .then(renderX402)
             .catch((err) => showError(x402State, err)),
+          fetchJson("/imgn-x402")
+            .then((data) => renderImgn(data))
+            .catch((err) => renderImgn(null, err)),
         ]).finally(() => {
           refreshBtn.disabled = false;
           refreshBtn.classList.remove("loading");

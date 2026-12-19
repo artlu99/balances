@@ -3,8 +3,12 @@ import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { fetcher } from "itty-fetcher";
 import { VeniceClient } from "venice-x402-client";
+import { privateKeyToAccount } from "viem/accounts";
 import { getStakedDiemBalance, getUsdcBalance } from "./rpc";
-import type { VeniceAiRateLimitsResponse } from "./types";
+import type {
+  ImgnX402BalanceResponse,
+  VeniceAiRateLimitsResponse,
+} from "./types";
 
 const ACCOUNT_PAIRS = [
   { veniceKey: "VENICE_AI_1", walletKey: "WALLET_ADDRESS_1" },
@@ -114,6 +118,47 @@ app.get("/venice-x402", async (c) => {
     });
   } catch (err) {
     return fail(c, err, step);
+  }
+});
+
+// Same x402 wallet as /venice-x402: imgnAI keeps a second, off-chain balance
+// for it that only its own API knows, behind a wallet proof instead of SIWE.
+app.get("/imgn-x402", async (c) => {
+  try {
+    const wallet = privateKeyToAccount(
+      c.env.VENICE_X402_PRIVATE_KEY as `0x${string}`,
+    );
+    const network = "eip155:8453";
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const message = `imgnAI X-Sign-In-With-X\nWallet: ${wallet.address}\nNetwork: ${network}\nNonce: ${crypto.randomUUID()}\nIssued At: ${issuedAt}`;
+    const res = await fetch(
+      `https://kat.imgnai.com/v1/x402/balance/${wallet.address}`,
+      {
+        headers: {
+          "X-Sign-In-With-X": btoa(
+            JSON.stringify({
+              network,
+              address: wallet.address,
+              message,
+              signature: await wallet.signMessage({ message }),
+              issued_at: issuedAt,
+            }),
+          ),
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const data = (await res.json()) as ImgnX402BalanceResponse;
+    if (!res.ok)
+      throw Object.assign(new Error(data.detail ?? res.statusText), {
+        status: res.status,
+      });
+    return c.json({
+      balance: Number(data.balance_amount) / 10 ** data.decimals,
+      address: wallet.address,
+    });
+  } catch (err) {
+    return fail(c, err, "imgn-x402-api");
   }
 });
 
